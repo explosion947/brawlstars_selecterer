@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ブロウラー・ランダムピック</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg-deep:#12102a;
+    --bg-panel:#1c1a3d;
+    --line:rgba(255,255,255,0.08);
+    --ink:#f4f1ff;
+    --ink-dim:#a9a3d1;
+    --gold:#ffcc33;
+    --pink:#ff5e9c;
+
+    /* レア度カラー(オリジナル配色) */
+    --r-starter:#8d93b0;
+    --r-rare:#3ecf6a;
+    --r-super:#2fb9e0;
+    --r-hyper:#c65ef2;
+    --r-ultra:#ff7a3d;
+    --r-legend:#ffcc33;
+    --r-ultralegend-1:#ff5e9c;
+    --r-ultralegend-2:#3ecf6a;
+    --r-ultralegend-3:#2fb9e0;
+  }
+
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    min-height:100vh;
+    background:
+      radial-gradient(circle at 15% 10%, rgba(255,204,51,0.10), transparent 40%),
+      radial-gradient(circle at 85% 90%, rgba(255,94,156,0.12), transparent 45%),
+      var(--bg-deep);
+    color:var(--ink);
+    font-family:'Zen Kaku Gothic New', sans-serif;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:32px 16px;
+  }
+
+  .stage{
+    width:100%;
+    max-width:520px;
+  }
+
+  .eyebrow{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    font-size:13px;
+    letter-spacing:0.14em;
+    color:var(--ink-dim);
+    margin-bottom:6px;
+  }
+  .eyebrow .dot{
+    width:6px;height:6px;border-radius:50%;
+    background:var(--gold);
+    box-shadow:0 0 8px var(--gold);
+  }
+
+  h1{
+    font-family:'Baloo 2', sans-serif;
+    font-weight:800;
+    font-size:clamp(28px,7vw,40px);
+    margin:0 0 4px;
+    line-height:1.15;
+    letter-spacing:0.01em;
+  }
+  h1 span{color:var(--gold);}
+
+  .sub{
+    color:var(--ink-dim);
+    font-size:14px;
+    margin:0 0 28px;
+  }
+
+  /* --- カード --- */
+  .card-wrap{
+    perspective:1200px;
+    margin-bottom:22px;
+  }
+  .card{
+    position:relative;
+    height:300px;
+    border-radius:22px;
+    overflow:hidden;
+    background:var(--bg-panel);
+    border:1px solid var(--line);
+    box-shadow:0 20px 50px rgba(0,0,0,0.45);
+    transform-style:preserve-3d;
+    transform:rotateY(0deg);
+  }
+
+  @keyframes cardFlip{
+    from{ transform:rotateY(0deg); }
+    to{ transform:rotateY(180deg); }
+  }
+  /* 毎回このクラスを付け外しして、常に0→180度のクリーンな半回転を再生する */
+  .card.flip-anim{
+    animation:cardFlip 0.7s cubic-bezier(.2,.9,.25,1) forwards;
+  }
+
+  .card-face{
+    position:absolute;inset:0;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    backface-visibility:hidden;
+    padding:20px;
+    text-align:center;
+  }
+
+  .card-front{
+    background:
+      repeating-linear-gradient(135deg, rgba(255,255,255,0.03) 0 2px, transparent 2px 18px);
+  }
+  .card-front .mark{
+    font-family:'Baloo 2', sans-serif;
+    font-size:80px;
+    font-weight:800;
+    color:var(--gold);
+    text-shadow:0 0 30px rgba(255,204,51,0.4);
+  }
+  .card-front .hint{
+    margin-top:14px;
+    color:var(--ink-dim);
+    font-size:14px;
+  }
+
+  .card-back{
+    transform:rotateY(180deg);
+    justify-content:flex-start;
+    padding-top:28px;
+  }
+
+  .emblem{
+    width:96px;height:96px;
+    border-radius:50%;
+    display:flex;align-items:center;justify-content:center;
+    font-size:44px;
+    line-height:1;
+    background:#f4f1ff;
+    margin-bottom:16px;
+    border:4px solid rgba(255,255,255,0.85);
+    box-shadow:0 8px 24px rgba(0,0,0,0.35);
+  }
+
+  .b-name{
+    font-family:'Baloo 2', sans-serif;
+    font-weight:800;
+    font-size:26px;
+    margin:0 0 8px;
+  }
+
+  .badges{
+    display:flex;
+    gap:8px;
+    flex-wrap:wrap;
+    justify-content:center;
+  }
+  .badge{
+    font-size:12px;
+    font-weight:700;
+    padding:5px 12px;
+    border-radius:999px;
+    letter-spacing:0.02em;
+  }
+  .badge.role{
+    background:rgba(255,255,255,0.08);
+    color:var(--ink);
+    border:1px solid var(--line);
+  }
+  .badge.rarity{
+    color:#14122c;
+  }
+
+  /* --- 操作エリア --- */
+  .controls{
+    display:flex;
+    gap:10px;
+  }
+  button{
+    font-family:'Zen Kaku Gothic New', sans-serif;
+    font-weight:700;
+    font-size:15px;
+    border:none;
+    cursor:pointer;
+    border-radius:14px;
+    padding:16px 18px;
+    transition:transform 0.15s ease, filter 0.15s ease;
+  }
+  button:active{transform:scale(0.97);}
+
+  .btn-main{
+    flex:1;
+    background:linear-gradient(135deg, var(--gold), #ffb347);
+    color:#1c1a3d;
+    font-size:17px;
+    box-shadow:0 10px 24px rgba(255,204,51,0.25);
+  }
+  .btn-main:hover{filter:brightness(1.06);}
+  .btn-main:disabled{opacity:0.6;cursor:default;}
+
+  .btn-sub{
+    background:rgba(255,255,255,0.06);
+    color:var(--ink);
+    border:1px solid var(--line);
+    width:52px;
+    font-size:18px;
+  }
+  .btn-sub:hover{background:rgba(255,255,255,0.1);}
+
+  /* --- レア度フィルタ --- */
+  .filters{
+    margin-top:18px;
+    display:flex;
+    flex-wrap:wrap;
+    gap:6px;
+  }
+  .chip{
+    font-size:12px;
+    padding:6px 10px;
+    border-radius:999px;
+    border:1px solid var(--line);
+    background:transparent;
+    color:var(--ink-dim);
+    cursor:pointer;
+    font-weight:600;
+  }
+  .chip.active{
+    background:var(--ink);
+    color:#12102a;
+    border-color:var(--ink);
+  }
+
+  /* --- 履歴 --- */
+  .history{
+    margin-top:26px;
+  }
+  .history h2{
+    font-size:12px;
+    letter-spacing:0.12em;
+    color:var(--ink-dim);
+    text-transform:uppercase;
+    margin:0 0 10px;
+    font-weight:700;
+  }
+  .history-list{
+    display:flex;
+    flex-wrap:wrap;
+    gap:8px;
+  }
+  .history-item{
+    display:flex;
+    align-items:center;
+    gap:6px;
+    background:rgba(255,255,255,0.05);
+    border:1px solid var(--line);
+    padding:6px 10px 6px 6px;
+    border-radius:999px;
+    font-size:13px;
+  }
+  .history-dot{
+    width:22px;height:22px;
+    border-radius:50%;
+    display:flex;align-items:center;justify-content:center;
+    font-size:13px;
+    background:#f4f1ff;
+    flex-shrink:0;
+  }
+
+  .empty{color:var(--ink-dim);font-size:13px;}
+
+  @media (prefers-reduced-motion: reduce){
+    .card{transition:none;}
+  }
+</style>
+</head>
+<body>
+
+<div class="stage">
+  <div class="eyebrow"><span class="dot"></span>RANDOM BRAWLER PICKER</div>
+  <h1>今日引く<span>ブロウラー</span>を決めよう</h1>
+  <p class="sub">ボタンを押すとランダムに1体選出。レア度で絞り込みもできます。</p>
+
+  <div class="card-wrap">
+    <div class="card" id="card">
+      <div class="card-face card-front">
+        <div class="mark">?</div>
+        <div class="hint">タップして引いてみよう</div>
+      </div>
+      <div class="card-face card-back" id="cardBack">
+        <div class="emblem" id="emblem">?</div>
+        <div class="b-name" id="bName">-</div>
+        <div class="badges">
+          <span class="badge role" id="bRole">-</span>
+          <span class="badge rarity" id="bRarity">-</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="btn-main" id="drawBtn">ブロウラーを引く</button>
+    <button class="btn-sub" id="muteBtn" title="サウンドON/OFF">🔊</button>
+    <button class="btn-sub" id="resetBtn" title="履歴をリセット">↺</button>
+  </div>
+
+  <div class="filters" id="filters"></div>
+
+  <div class="history">
+    <h2>これまでの結果</h2>
+    <div class="history-list" id="historyList">
+      <span class="empty">まだ結果はありません</span>
+    </div>
+  </div>
+</div>
+
+<script>
+// レア度定義(表示名・色・略称)
+const RARITIES = {
+  starter: { label: '初期', color: 'var(--r-starter)' },
+  rare: { label: 'レア', color: 'var(--r-rare)' },
+  super: { label: 'スーパーレア', color: 'var(--r-super)' },
+  hyper: { label: 'ハイパーレア', color: 'var(--r-hyper)' },
+  ultra: { label: 'ウルトラレア', color: 'var(--r-ultra)' },
+  legend: { label: 'レジェンドレア', color: 'var(--r-legend)' },
+  ultralegend: { label: 'ウルトラレジェンドレア', color: 'linear-gradient(135deg, var(--r-ultralegend-1), var(--r-ultralegend-2), var(--r-ultralegend-3))' },
+};
+
+// キャラクターデータ(名前・役割・レア度・モチーフ絵文字)
+// ※絵文字は各キャラの世界観・モチーフに基づくオリジナルの割り当てです(公式アートワークは使用していません)
+const BRAWLERS = [
+  ['シェリー','アタッカー','starter','💥'],
+  ['ニタ','アタッカー','rare','🐻'],['コルト','アタッカー','rare','🤠'],['ブル','タンク','rare','🐂'],
+  ['ブロック','スナイパー','rare','🚀'],['エル・プリモ','タンク','rare','🤼'],['バーリー','グレネーディア','rare','🍾'],
+  ['ポコ','サポート','rare','🎸'],['ローサ','タンク','rare','🌷'],
+  ['ジェシー','コントローラー','super','🔧'],['ダイナマイク','グレネーディア','super','🧨'],['ティック','グレネーディア','super','💀'],
+  ['8ビット','アタッカー','super','👾'],['リコ','アタッカー','super','🎱'],['ダリル','タンク','super','🏴‍☠️'],
+  ['ペニー','グレネーディア','super','🦜'],['カール','アタッカー','super','⛏️'],['ジャッキー','タンク','super','🚧'],['ガス','サポート','super','🧞'],
+  ['ボウ','コントローラー','hyper','🏹'],['Emz','コントローラー','hyper','💇‍♀️'],['ストゥー','アサシン','hyper','🎆'],
+  ['エリザベス','スナイパー','hyper','🎯'],['パム','サポート','hyper','🛠️'],['フランケン','タンク','hyper','🔨'],
+  ['ビビ','タンク','hyper','⚾'],['ビー','スナイパー','hyper','🐝'],['ナーニ','スナイパー','hyper','🐣'],
+  ['エドガー','アサシン','hyper','👊'],['グリフ','コントローラー','hyper','💰'],['グロム','グレネーディア','hyper','📻'],
+  ['ボニー','スナイパー','hyper','💣'],['ゲイル','コントローラー','hyper','❄️'],['コレット','アタッカー','hyper','🔮'],
+  ['ベル','スナイパー','hyper','⚡'],['アッシュ','タンク','hyper','🧹'],['ローラ','アタッカー','hyper','👯'],
+  ['サム','アサシン','hyper','🥊'],['マンディ','スナイパー','hyper','🍬'],['メイジー','スナイパー','hyper','🎇'],
+  ['ハンク','タンク','hyper','🎈'],['パール','アタッカー','hyper','🍪'],['ラリー&ローリー','グレネーディア','hyper','🎫'],
+  ['アンジェロ','スナイパー','hyper','☠️'],['ベリー','サポート','hyper','🍦'],['シェイド','アサシン','hyper','👻'],
+  ['ミープル','コントローラー','hyper','🎲'],['トランク','タンク','hyper','🐜'],['ボルト','タンク','hyper','🌀'],
+  ['モーティス','アサシン','ultra','🦇'],['タラ','アタッカー','ultra','🃏'],['ジーン','コントローラー','ultra','🧞‍♂️'],
+  ['MAX','サポート','ultra','🏃'],['ミスターP','コントローラー','ultra','🧳'],['スプラウト','グレネーディア','ultra','🌱'],
+  ['バイロン','サポート','ultra','💊'],['スクウィーク','コントローラー','ultra','🐀'],['ルー','コントローラー','ultra','🧊'],
+  ['ラフス','サポート','ultra','📦'],['バズ','アサシン','ultra','🛟'],['ファング','アサシン','ultra','👟'],
+  ['イヴ','アタッカー','ultra','🥚'],['ジャネット','スナイパー','ultra','✈️'],['オーティス','コントローラー','ultra','🦑'],
+  ['バスター','タンク','ultra','🎬'],['グレイ','サポート','ultra','🌫️'],['R-T','アタッカー','ultra','🤖'],
+  ['ウィロー','コントローラー','ultra','🏮'],['ダグ','サポート','ultra','🌭'],['チャック','アタッカー','ultra','🚇'],
+  ['チャーリー','コントローラー','ultra','🕸️'],['ミコ','アサシン','ultra','🥷'],['メロディー','アサシン','ultra','🎵'],
+  ['リリー','アサシン','ultra','🧚'],['クランシー','アタッカー','ultra','🎨'],['モー','アタッカー','ultra','🪨'],
+  ['ジュジュ','グレネーディア','ultra','🌊'],['オーリー','タンク','ultra','🛹'],['フィンクス','コントローラー','ultra','🐱'],
+  ['ルミ','アタッカー','ultra','✨'],['ジェヨン','サポート','ultra','💼'],['アリー','アサシン','ultra','🐊'],
+  ['ミナ','アタッカー','ultra','🌪️'],['ジギー','コントローラー','ultra','🔌'],['ジジ','アサシン','ultra','💫'],
+  ['グローウィー','サポート','ultra','💡'],['ナジア','アタッカー','ultra','🐍'],['ダミアン','タンク','ultra','🤘'],
+  ['スターノヴァ','アサシン','ultra','⭐'],
+  ['スパイク','アタッカー','legend','🌵'],['クロウ','アサシン','legend','🐦\u200d⬛'],['レオン','アサシン','legend','🦎'],
+  ['サンディ','コントローラー','legend','🏜️'],['アンバー','コントローラー','legend','🔥'],['メグ','タンク','legend','🦾'],
+  ['サージ','アタッカー','legend','🎮'],['チェスター','アタッカー','legend','🤡'],['コーデリアス','アサシン','legend','🍄'],
+  ['キット','サポート','legend','🐈'],['ドラコ','タンク','legend','🐉'],['ケンジ','アサシン','legend','⚔️'],
+  ['ピアス','スナイパー','legend','🔱'],
+  ['カゼ','アサシン','ultralegend','🌬️'],['シリウス','コントローラー','ultralegend','🌟'],
+];
+
+let activeFilter = 'all';
+let history = [];
+
+const cardEl = document.getElementById('card');
+const drawBtn = document.getElementById('drawBtn');
+const resetBtn = document.getElementById('resetBtn');
+const filtersEl = document.getElementById('filters');
+const historyList = document.getElementById('historyList');
+
+// フィルタチップ生成
+function buildFilters(){
+  const all = document.createElement('button');
+  all.className = 'chip active';
+  all.textContent = 'すべて';
+  all.dataset.key = 'all';
+  filtersEl.appendChild(all);
+
+  Object.entries(RARITIES).forEach(([key, r]) => {
+    const chip = document.createElement('button');
+    chip.className = 'chip';
+    chip.textContent = r.label;
+    chip.dataset.key = key;
+    filtersEl.appendChild(chip);
+  });
+
+  filtersEl.addEventListener('click', (e) => {
+    const btn = e.target.closest('.chip');
+    if(!btn) return;
+    activeFilter = btn.dataset.key;
+    [...filtersEl.children].forEach(c => c.classList.toggle('active', c === btn));
+  });
+}
+
+function pool(){
+  if(activeFilter === 'all') return BRAWLERS;
+  return BRAWLERS.filter(b => b[2] === activeFilter);
+}
+
+/* ===== サウンドエンジン(Web Audio APIで生成 / 音源ファイル不使用) ===== */
+let soundOn = true;
+let audioCtx = null;
+function getCtx(){
+  if(!audioCtx){
+    const AC = window.AudioContext || window.webkitAudioContext;
+    audioCtx = new AC();
+  }
+  if(audioCtx.state === 'suspended') audioCtx.resume();
+  return audioCtx;
+}
+
+function beep({freq=440, duration=0.12, type='square', gain=0.15, delay=0}){
+  const ctx = getCtx();
+  const t = ctx.currentTime + delay;
+  const osc = ctx.createOscillator();
+  const g = ctx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, t);
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(gain, t + 0.008);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+  osc.connect(g).connect(ctx.destination);
+  osc.start(t);
+  osc.stop(t + duration + 0.02);
+}
+
+// 「でれでれでれ…」ドラムロール風の演出音
+function playDrumroll(totalSec){
+  if(!soundOn) return;
+  const steps = 14;
+  for(let i = 0; i < steps; i++){
+    const delay = (i / steps) * totalSec;
+    const pitch = 260 + i * 10; // 徐々に音程が上がって期待感を演出
+    beep({ freq: pitch, duration: 0.06, type: 'square', gain: 0.09, delay });
+  }
+}
+
+// 「じゃん!」結果発表の効果音。レア度が高いほど豪華に
+function playReveal(rarityKey){
+  if(!soundOn) return;
+  // メインの和音スタブ
+  [523.25, 659.25, 783.99].forEach(f =>
+    beep({ freq: f, duration: 0.35, type: 'sawtooth', gain: 0.16, delay: 0 })
+  );
+  // レジェンド以上はキラキラ音を追加
+  if(rarityKey === 'legend' || rarityKey === 'ultralegend'){
+    [1046.5, 1318.5, 1568, 2093].forEach((f, i) =>
+      beep({ freq: f, duration: 0.22, type: 'sine', gain: 0.11, delay: 0.06 + i * 0.06 })
+    );
+  }
+}
+
+function toggleSound(){
+  soundOn = !soundOn;
+  muteBtn.textContent = soundOn ? '🔊' : '🔇';
+  if(soundOn) getCtx();
+}
+
+/* ===== 抽選処理 ===== */
+const SUSPENSE_MS = 700; // ドラムロール〜結果発表までの間
+
+function draw(){
+  const list = pool();
+  if(list.length === 0) return;
+
+  drawBtn.disabled = true;
+
+  // アニメーションを一度リセットしてから再生することで、
+  // 毎回同じ「0→180度」のクリーンな半回転になる(逆再生も蓄積もしない)
+  cardEl.classList.remove('flip-anim');
+  void cardEl.offsetWidth; // 強制リフローで即座にリセットを反映
+  cardEl.classList.add('flip-anim');
+
+  playDrumroll(SUSPENSE_MS / 1000);
+
+  const picked = list[Math.floor(Math.random() * list.length)];
+  const [name, role, rarityKey, icon] = picked;
+  const rarity = RARITIES[rarityKey];
+
+  // カードが真横を向くタイミング(半分)で裏面の中身を差し替える
+  setTimeout(() => {
+    const emblem = document.getElementById('emblem');
+    emblem.textContent = icon;
+    emblem.style.borderColor = rarity.color;
+    document.getElementById('bName').textContent = name;
+    document.getElementById('bRole').textContent = role;
+    const rarityBadge = document.getElementById('bRarity');
+    rarityBadge.textContent = rarity.label;
+    rarityBadge.style.background = rarity.color;
+  }, SUSPENSE_MS / 2);
+
+  // フリップ完了と同時に「じゃん!」
+  setTimeout(() => {
+    playReveal(rarityKey);
+    addToHistory(name, rarity, icon);
+    drawBtn.disabled = false;
+  }, SUSPENSE_MS);
+}
+
+function addToHistory(name, rarity, icon){
+  history.unshift({name, rarity, icon});
+  history = history.slice(0, 12);
+  renderHistory();
+}
+
+function renderHistory(){
+  if(history.length === 0){
+    historyList.innerHTML = '<span class="empty">まだ結果はありません</span>';
+    return;
+  }
+  historyList.innerHTML = history.map(h => `
+    <span class="history-item">
+      <span class="history-dot" style="border:2px solid ${h.rarity.color}">${h.icon}</span>
+      ${h.name}
+    </span>
+  `).join('');
+}
+
+const muteBtn = document.getElementById('muteBtn');
+
+drawBtn.addEventListener('click', draw);
+resetBtn.addEventListener('click', () => {
+  history = [];
+  renderHistory();
+});
+muteBtn.addEventListener('click', toggleSound);
+
+buildFilters();
+</script>
+
+</body>
+</html>
